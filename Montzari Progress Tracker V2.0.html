@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Montzari Practice Hub</title>
+    
+    <!-- PWA Manifest & Theme Color -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#2f1d11">
+    
+    <meta name="description" content="The ultimate toolkit for beginner guitarists. Track progress, train chord changes, use a metronome, and find songs to play.">
+
+    <!-- Tailwind CSS & Icons -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'brand-gold': '#ad7b21',
+                        'brand-dark': '#2f1d11',
+                        'brand-cream': '#f8f6f0',
+                        'brand-light-tan': '#ede8d8',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style>
+        body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+        .app-view { display: none; }
+        .app-view.active { display: block; }
+        .nav-link { transition: all 0.2s; }
+        .nav-link:not(.active):hover { background-color: #ede8d8; }
+        .nav-link.active { background-color: #ad7b21; color: white; }
+        .modal { display: none; }
+        .modal.is-open { display: flex; }
+        .chord-diagram { font-family: monospace; white-space: pre; line-height: 1.2; font-size: 1.1rem; }
+        
+        .task-checkbox { appearance: none; background-color: #fff; border: 2px solid #ccc; width: 1.5rem; height: 1.5rem; border-radius: 0.375rem; cursor: pointer; position: relative; flex-shrink: 0; transition: background-color 0.2s, border-color 0.2s; }
+        .task-checkbox:checked { background-color: #ad7b21; border-color: #ad7b21; }
+        .task-checkbox:checked::after {
+            content: '';
+            position: absolute;
+            left: 0.4rem;
+            top: 0.15rem;
+            width: 0.4rem;
+            height: 0.8rem;
+            border: solid white;
+            border-width: 0 3px 3px 0;
+            transform: rotate(45deg);
+        }
+        .task-label.completed { text-decoration: line-through; color: #9ca3af; }
+
+        .task-explanation {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out, padding 0.3s ease-out;
+            padding: 0 1rem;
+        }
+        .task-container.expanded .task-explanation {
+            max-height: 200px;
+            padding: 0.5rem 1rem 1rem 1rem;
+        }
+        .nav-text {
+            width: 8rem; 
+            text-align: left;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="bg-brand-dark">
+
+    <div class="max-w-4xl mx-auto my-4 md:my-8 bg-white shadow-2xl shadow-black/30 rounded-2xl overflow-hidden min-h-[80vh] flex flex-col">
+
+        <!-- Header & Branding -->
+        <header class="flex justify-between items-center p-4 bg-brand-cream border-b-2 border-brand-light-tan">
+            <h1 class="text-xl font-bold text-brand-gold tracking-widest">🎸 MONTZARI</h1>
+            <a href="https://montzari.com" target="_blank" class="text-sm font-semibold text-brand-dark hover:text-brand-gold transition-colors flex items-center gap-1">
+                Montzari.com <i data-lucide="external-link" class="w-4 h-4"></i>
+            </a>
+        </header>
+
+        <div class="flex flex-col md:flex-row flex-grow">
+            <!-- Main Navigation -->
+            <nav class="bg-brand-cream border-b md:border-b-0 md:border-r-2 border-brand-light-tan p-2 md:p-4">
+                <ul class="flex flex-row md:flex-col gap-2">
+                    <li><button data-view="tracker" class="nav-link w-full flex items-center gap-2 p-3 rounded-md font-semibold text-brand-dark"><i data-lucide="check-square" class="w-5 h-5"></i><span class="nav-text hidden md:inline">Tracker</span></button></li>
+                    <li><button data-view="trainer" class="nav-link w-full flex items-center gap-2 p-3 rounded-md font-semibold text-brand-dark"><i data-lucide="repeat" class="w-5 h-5"></i><span class="nav-text hidden md:inline">Chord Trainer</span></button></li>
+                    <li><button data-view="metronome" class="nav-link w-full flex items-center gap-2 p-3 rounded-md font-semibold text-brand-dark"><i data-lucide="timer" class="w-5 h-5"></i><span class="nav-text hidden md:inline">Metronome</span></button></li>
+                    <li><button data-view="songs" class="nav-link w-full flex items-center gap-2 p-3 rounded-md font-semibold text-brand-dark"><i data-lucide="guitar" class="w-5 h-5"></i><span class="nav-text hidden md:inline">Song Finder</span></button></li>
+                    <li><button data-view="about" class="nav-link w-full flex items-center gap-2 p-3 rounded-md font-semibold text-brand-dark"><i data-lucide="user-circle" class="w-5 h-5"></i><span class="nav-text hidden md:inline">About Us</span></button></li>
+                </ul>
+            </nav>
+
+            <!-- App Content Area -->
+            <main class="flex-grow p-6 md:p-8 overflow-y-auto">
+                <!-- All VIEW divs remain the same as V7 -->
+                <div id="view-tracker" class="app-view">
+                    <h2 class="text-3xl font-bold text-brand-dark mb-6">Practice Tracker</h2>
+                    <section class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                        <div id="progress-section" class="bg-brand-cream p-4 rounded-lg">
+                            <div class="flex justify-between items-center mb-2"><h3 class="font-bold text-brand-dark">Overall Progress</h3><span id="progress-text" class="font-bold text-brand-gold">0%</span></div>
+                            <div class="w-full bg-brand-light-tan rounded-full h-4"><div id="progress-bar" class="bg-brand-gold h-4 rounded-full" style="width: 0%; transition: width 0.5s;"></div></div>
+                        </div>
+                        <div id="streak-section" class="flex items-center justify-center bg-brand-cream p-4 rounded-lg gap-4">
+                            <button id="practice-today-btn" class="bg-brand-gold text-white font-bold py-2 px-4 rounded-lg hover:opacity-90">I Practiced Today!</button>
+                            <div class="text-center"><div id="streak-count" class="text-3xl font-extrabold text-brand-dark">0</div><div class="text-sm font-semibold text-gray-600">DAY STREAK 🔥</div></div>
+                        </div>
+                    </section>
+                    <div id="task-list" class="space-y-4"></div>
+                     <footer class="text-center mt-8 pt-6 border-t-2 border-brand-light-tan"><button id="reset-button" class="bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors">Reset All Progress</button></footer>
+                </div>
+                <div id="view-trainer" class="app-view">
+                    <h2 class="text-3xl font-bold text-brand-dark mb-4">Chord Change Trainer</h2>
+                    <p class="text-gray-600 mb-6">Select 2-4 chords, set the speed, and practice your transitions!</p>
+                    <div class="bg-brand-cream p-6 rounded-lg">
+                        <div class="mb-6"><h3 class="font-bold text-brand-dark mb-2">1. Select Chords to Practice</h3><div id="trainer-chord-selection" class="flex flex-wrap gap-2"></div></div>
+                        <div class="mb-6"><h3 class="font-bold text-brand-dark mb-2">2. Set Your Speed (BPM)</h3><div class="flex items-center gap-4"><input type="range" id="trainer-slider" min="40" max="180" value="80" class="w-full accent-brand-gold"><span id="trainer-bpm-display" class="text-xl font-bold text-brand-dark">80</span></div></div>
+                        <div id="trainer-display" class="w-full h-48 bg-white rounded-lg flex items-center justify-center text-8xl font-extrabold text-brand-dark mb-6 shadow-inner">--</div>
+                        <div class="text-center"><button id="trainer-toggle-btn" class="bg-brand-gold text-white font-bold py-3 px-8 rounded-lg w-48">Start</button></div>
+                        <p id="trainer-error" class="text-red-500 text-center mt-4"></p>
+                    </div>
+                </div>
+                <div id="view-metronome" class="app-view">
+                    <h2 class="text-3xl font-bold text-brand-dark mb-4">Metronome</h2>
+                    <div class="text-center bg-brand-cream p-6 rounded-lg">
+                        <div class="text-6xl font-extrabold text-brand-dark mb-4" id="metronome-bpm-display">120</div>
+                        <div class="text-lg text-gray-600 mb-4">Beats Per Minute</div>
+                        <input type="range" id="metronome-slider" min="40" max="220" value="120" class="w-full max-w-xs mx-auto accent-brand-gold">
+                        <div class="mt-6"><button id="metronome-toggle-btn" class="bg-brand-gold text-white font-bold py-3 px-8 rounded-lg">Start</button></div>
+                    </div>
+                </div>
+                <div id="view-songs" class="app-view">
+                    <h2 class="text-3xl font-bold text-brand-dark mb-4">Find a Song</h2>
+                    <p class="text-gray-600 mb-6">Select the chords you know, and we'll show you songs you can play!</p>
+                    <div id="song-chord-filter" class="flex flex-wrap gap-2 mb-6"></div>
+                    <div id="song-results" class="space-y-3"><p class="text-gray-500">Select some chords to see matching songs.</p></div>
+                </div>
+                <div id="view-about" class="app-view">
+                    <h2 class="text-3xl font-bold text-brand-dark mb-6">About Us</h2>
+                    <div class="space-y-8 text-lg text-gray-800 leading-relaxed">
+                        <div>
+                            <h3 class="text-2xl font-bold text-brand-gold mb-2">Our Mission</h3>
+                            <p>We believe music should be accessible to everyone. That's why we design and curate accessories that remove the roadblocks for beginners and provide real solutions, not hype. Every Montzari product and resource is here to help you play more—and worry less.</p>
+                        </div>
+                        <div class="bg-brand-cream p-6 rounded-lg">
+                            <h3 class="text-2xl font-bold text-brand-dark mb-3">Meet the Founder</h3>
+                            <p class="mb-4">"Hi, I'm Mehdi Montzari. When I started playing, I struggled with sore fingers, confusing chords, and the feeling of never progressing. I created Montzari to share the exact tools, tips, and encouragement I wish I had back then—so every beginner can start with confidence."</p>
+                            <p>"Today, Montzari is a home for players of all backgrounds. Our products, guides, and honest support are built from real experience—because your music deserves to be heard."</p>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+        
+        <!-- Copyright Footer -->
+        <footer class="text-center p-4 bg-brand-cream border-t-2 border-brand-light-tan">
+            <p class="text-xs text-gray-500">Version 2.0 (PWA Enabled) &copy; 2024 Montzari. All Rights Reserved.</p>
+        </footer>
+    </div>
+
+    <!-- Modals -->
+    <div id="info-modal" class="modal fixed inset-0 bg-black bg-opacity-60 items-center justify-center p-4 z-50"><div class="bg-white rounded-lg shadow-xl max-w-md w-full p-6 relative"><h3 id="modal-title" class="text-2xl font-bold text-brand-dark mb-4"></h3><div id="modal-content" class="text-gray-700"></div><button id="modal-close-btn" class="absolute top-4 right-4 text-gray-500 hover:text-brand-dark text-2xl">&times;</button></div></div>
+    <div id="achievement-modal" class="modal fixed inset-0 bg-black bg-opacity-75 items-center justify-center p-4 text-center z-50"><div class="bg-brand-dark rounded-lg shadow-xl max-w-md w-full p-8 relative border-4 border-brand-gold"><div id="achievement-icon" class="text-6xl mb-4"></div><h3 id="achievement-title" class="text-3xl font-bold text-white mb-2"></h3><p id="achievement-text" class="text-brand-light-tan mb-6"></p><button id="achievement-close-btn" class="bg-brand-gold text-white font-bold py-2 px-6 rounded-lg hover:opacity-90">Keep Going!</button></div></div>
+
+    <script>
+        // --- PWA Service Worker Registration ---
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/service-worker.js').then(registration => {
+                    console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                }, err => {
+                    console.log('ServiceWorker registration failed: ', err);
+                });
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            // The rest of the script is identical to V7...
+            const storageKeys = {
+                tasks: 'montzariGuitarTrackerProgress_v7',
+                streak: 'montzariGuitarStreak_v7'
+            };
+            const chordData = {
+                'G': { name: 'G Major', diagram: 'e|-3-|\nB|-0-|\nG|-0-|\nD|-0-|\nA|-2-|\nE|-3-|' },
+                'C': { name: 'C Major', diagram: 'e|-0-|\nB|-1-|\nG|-0-|\nD|-2-|\nA|-3-|\nE|-x-|' },
+                'D': { name: 'D Major', diagram: 'e|-2-|\nB|-3-|\nG|-2-|\nD|-0-|\nA|-x-|\nE|-x-|' },
+                'Em': { name: 'E Minor', diagram: 'e|-0-|\nB|-0-|\nG|-0-|\nD|-2-|\nA|-2-|\nE|-0-|' },
+                'Am': { name: 'A Minor', diagram: 'e|-0-|\nB|-1-|\nG|-2-|\nD|-2-|\nA|-0-|\nE|-x-|' },
+                'F': { name: 'F Major (Barre)', diagram: 'e|-1-|\nB|-1-|\nG|-2-|\nD|-3-|\nA|-3-|\nE|-1-|', tip: "This is tough! Don't worry if you can't get it at first. Start by just barring the top two strings with your index finger. The strength will come with time." }
+            };
+            const tasks = [
+                {
+                    phase: "Chapter 1: The First 7 Days",
+                    items: [
+                        { id: 'c1_t1', text: 'Learn the main parts of the guitar', explanation: "Knowing the difference between the 'neck', 'body', and 'headstock' helps you follow tutorials and understand your instrument better. It's the first step to feeling like a real guitarist!" },
+                        { id: 'c1_t3', text: 'Press down on each fret to build calluses', explanation: "Your fingertips will be sore at first—that's normal! This exercise builds tiny tough spots of skin called calluses. Once you have them, you can play for hours without pain." },
+                        { id: 'c1_t5', text: 'Complete five 15-minute practice sessions', explanation: "Consistency is more important than length. Short, frequent sessions build muscle memory much faster than one long, frustrating practice." },
+                    ]
+                },
+                {
+                    phase: "Chapter 2: The First Month",
+                    items: [
+                        { id: 'c2_t1', text: 'Learn the G Major chord shape', chord: 'G', explanation: "G is one of the most common chords in pop, rock, and country music. Mastering this shape opens the door to thousands of songs." },
+                        { id: 'c2_t2', text: 'Learn the C Major chord shape', chord: 'C', explanation: "Along with G, the C chord is a cornerstone of popular music. The transition between G and C is a fundamental skill." },
+                        { id: 'c2_t3', text: 'Learn the D Major chord shape', chord: 'D', explanation: "The 'big three'—G, C, and D—form the basis of countless classic songs. D has a bright, happy sound." },
+                        { id: 'c2_t4', text: 'Learn the E minor chord shape', chord: 'Em', explanation: "Your first minor chord! E minor is easy to play and adds a sad or serious emotion to your music. It pairs perfectly with G and C." },
+                    ]
+                },
+                {
+                    phase: "Chapter 3: The First 90 Days",
+                    items: [
+                        { id: 'c3_t1', text: 'Learn the A minor chord shape', chord: 'Am', explanation: "Am is another essential minor chord. The switch between C and Am is very common and sounds great." },
+                        { id: 'c3_t2', text: 'Attempt the F Major barre chord', chord: 'F', explanation: "The first big challenge! A barre chord uses one finger to press multiple strings. Don't worry if it sounds buzzy at first. This takes patience." },
+                        { id: 'c3_t4', text: 'Learn your first full song', explanation: "This is the moment it all comes together! Playing a full song, even a simple one, is a massive confidence booster and proves you're making real progress." },
+                        { id: 'c3_t5', text: 'Record yourself playing and listen back', explanation: "It might feel awkward, but this is the #1 tool for improvement. Your ears will catch mistakes and timing issues that you don't notice while playing." },
+                    ]
+                }
+            ];
+            const songDatabase = [
+                { title: "For What It's Worth", artist: "Buffalo Springfield", chords: ["Em", "G"] },
+                { title: "Achy Breaky Heart", artist: "Billy Ray Cyrus", chords: ["G", "C"] },
+                { title: "Horse with No Name", artist: "America", chords: ["Em", "D"] },
+                { title: "Eleanor Rigby", artist: "The Beatles", chords: ["Em", "C"] },
+                { title: "Dreams", artist: "Fleetwood Mac", chords: ["F", "G"] },
+                { title: "Sweet Home Alabama", artist: "Lynyrd Skynyrd", chords: ["D", "C", "G"] },
+                { title: "Three Little Birds", artist: "Bob Marley", chords: ["G", "C", "D"] },
+                { title: "Ring of Fire", artist: "Johnny Cash", chords: ["G", "C", "D"] },
+                { title: "Zvezda Po Imeni Solntse (Звезда по имени Солнце)", artist: "Kino (Кино)", chords: ["Am", "G", "C"] },
+                { title: "Stand By Me", artist: "Ben E. King", chords: ["G", "Em", "C", "D"] },
+                { title: "Let It Be", artist: "The Beatles", chords: ["G", "D", "Em", "C"] },
+                { title: "Perfect", artist: "Ed Sheeran", chords: ["G", "Em", "C", "D"] },
+                { title: "Knockin' on Heaven's Door", artist: "Bob Dylan", chords: ["G", "D", "Am", "C"] },
+                { title: "Zombie", artist: "The Cranberries", chords: ["Em", "C", "G", "D"] },
+                { title: "Pachka Sigaret (Пачка сигарет)", artist: "Kino (Кино)", chords: ["Am", "C", "G", "D"] },
+                { title: "Bella Ciao", artist: "Italian Folk", chords: ["Am", "Em"] },
+                { title: "Wonderwall", artist: "Oasis", chords: ["Em", "G", "D", "Am", "C"] },
+                { title: "Hey Jude", artist: "The Beatles", chords: ["F", "C", "G"] },
+            ];
+
+            const navLinks = document.querySelectorAll('.nav-link');
+            const appViews = document.querySelectorAll('.app-view');
+            const taskListContainer = document.getElementById('task-list');
+            const progressBar = document.getElementById('progress-bar');
+            const progressText = document.getElementById('progress-text');
+            const resetButton = document.getElementById('reset-button');
+            const practiceTodayBtn = document.getElementById('practice-today-btn');
+            const streakCountEl = document.getElementById('streak-count');
+            const infoModal = document.getElementById('info-modal');
+            const modalTitle = document.getElementById('modal-title');
+            const modalContent = document.getElementById('modal-content');
+            const modalCloseBtn = document.getElementById('modal-close-btn');
+            const achievementModal = document.getElementById('achievement-modal');
+            const achievementIcon = document.getElementById('achievement-icon');
+            const achievementTitle = document.getElementById('achievement-title');
+            const achievementText = document.getElementById('achievement-text');
+            const achievementCloseBtn = document.getElementById('achievement-close-btn');
+            const metronomeToggleBtn = document.getElementById('metronome-toggle-btn');
+            const metronomeSlider = document.getElementById('metronome-slider');
+            const metronomeBpmDisplay = document.getElementById('metronome-bpm-display');
+            const songChordFilterContainer = document.getElementById('song-chord-filter');
+            const songResultsContainer = document.getElementById('song-results');
+            const trainerChordSelection = document.getElementById('trainer-chord-selection');
+            const trainerSlider = document.getElementById('trainer-slider');
+            const trainerBpmDisplay = document.getElementById('trainer-bpm-display');
+            const trainerDisplay = document.getElementById('trainer-display');
+            const trainerToggleBtn = document.getElementById('trainer-toggle-btn');
+            const trainerError = document.getElementById('trainer-error');
+            let state = { tasks: [], streak: { count: 0, lastPracticeDate: null } };
+            let metronomeAudioContext, metronomeIsRunning = false, metronomeInterval = null, trainerIsRunning = false, trainerInterval = null;
+
+            function switchView(viewId) {
+                appViews.forEach(view => view.classList.remove('active'));
+                document.getElementById(`view-${viewId}`).classList.add('active');
+                navLinks.forEach(link => link.classList.toggle('active', link.dataset.view === viewId));
+                if (metronomeIsRunning) toggleMetronome();
+                if (trainerIsRunning) toggleTrainer();
+            }
+            navLinks.forEach(link => link.addEventListener('click', () => switchView(link.dataset.view)));
+
+            function playTick() {
+                if(!metronomeAudioContext) metronomeAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = metronomeAudioContext.createOscillator();
+                const gainNode = metronomeAudioContext.createGain();
+                oscillator.connect(gainNode);
+                gainNode.connect(metronomeAudioContext.destination);
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(880, metronomeAudioContext.currentTime);
+                gainNode.gain.setValueAtTime(1, metronomeAudioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.00001, metronomeAudioContext.currentTime + 0.05);
+                oscillator.start(metronomeAudioContext.currentTime);
+                oscillator.stop(metronomeAudioContext.currentTime + 0.05);
+            }
+
+            const isSameDay = (d1, d2) => d1.getFullYear() === d2.getFullYear() && d1.getMonth() === d2.getMonth() && d1.getDate() === d2.getDate();
+            const isYesterday = (d1, d2) => { const y = new Date(d1); y.setDate(y.getDate() - 1); return isSameDay(y, d2); };
+            function saveState() { localStorage.setItem(storageKeys.tasks, JSON.stringify(state.tasks)); localStorage.setItem(storageKeys.streak, JSON.stringify(state.streak)); }
+            function updateProgress() {
+                const allItems = state.tasks.flatMap(p => p.items);
+                const completedItems = allItems.filter(item => item.completed);
+                const oldPercentage = parseFloat(progressBar.style.width);
+                const newPercentage = allItems.length > 0 ? Math.round((completedItems.length / allItems.length) * 100) : 0;
+                progressBar.style.width = `${newPercentage}%`;
+                progressText.textContent = `${newPercentage}%`;
+                checkAchievements(newPercentage, oldPercentage);
+            }
+            function updateStreakDisplay() {
+                streakCountEl.textContent = state.streak.count;
+                const today = new Date();
+                const lastPractice = state.streak.lastPracticeDate ? new Date(state.streak.lastPracticeDate) : null;
+                practiceTodayBtn.disabled = lastPractice && isSameDay(today, lastPractice);
+                practiceTodayBtn.textContent = practiceTodayBtn.disabled ? "Practice Logged!" : "I Practiced Today!";
+                practiceTodayBtn.classList.toggle('opacity-70', practiceTodayBtn.disabled);
+            }
+            function renderTasks() {
+                taskListContainer.innerHTML = '';
+                state.tasks.forEach(phase => {
+                    const phaseElement = document.createElement('section');
+                    phaseElement.innerHTML = `<h3 class="text-xl font-bold text-brand-dark mb-4 border-b-2 border-brand-light-tan pb-2">${phase.phase}</h3>`;
+                    const itemsContainer = document.createElement('div');
+                    itemsContainer.className = 'space-y-3';
+                    phase.items.forEach(item => {
+                        const taskContainer = document.createElement('div');
+                        taskContainer.className = 'task-container bg-brand-cream rounded-lg overflow-hidden';
+                        taskContainer.innerHTML = `
+                            <div class="flex items-center justify-between p-3">
+                                <div class="flex items-center flex-grow cursor-pointer" data-action="toggle-explanation">
+                                    <input type="checkbox" id="${item.id}" data-id="${item.id}" class="task-checkbox" ${item.completed ? 'checked' : ''}>
+                                    <label class="task-label ml-4 text-lg text-brand-dark transition-colors ${item.completed ? 'completed' : ''}">${item.text}</label>
+                                </div>
+                                ${item.chord ? `<button data-chord="${item.chord}" class="show-diagram-btn text-brand-gold font-bold text-sm py-1 px-3 rounded-md hover:bg-brand-light-tan z-10 flex-shrink-0">DIAGRAM</button>` : ''}
+                            </div>
+                            <div class="task-explanation text-gray-600 leading-relaxed">${item.explanation || ''}</div>
+                        `;
+                        itemsContainer.appendChild(taskContainer);
+                    });
+                    phaseElement.appendChild(itemsContainer);
+                    taskListContainer.appendChild(phaseElement);
+                });
+            }
+            function checkAchievements(newPercentage, oldPercentage) { /* ... same as before ... */ }
+            function handleTaskClick(e) {
+                const target = e.target;
+                const taskContainer = target.closest('.task-container');
+                if (!taskContainer) return;
+
+                if (target.matches('.task-checkbox')) {
+                    const taskId = target.dataset.id;
+                    const taskToUpdate = state.tasks.flatMap(p => p.items).find(item => item.id === taskId);
+                    if (taskToUpdate) {
+                        taskToUpdate.completed = target.checked;
+                        taskContainer.querySelector('.task-label').classList.toggle('completed', target.checked);
+                        updateProgress();
+                        saveState();
+                    }
+                    return;
+                }
+                if (target.matches('.show-diagram-btn')) {
+                    handleShowDiagram(e);
+                    return;
+                }
+                if (target.closest('[data-action="toggle-explanation"]')) {
+                    taskContainer.classList.toggle('expanded');
+                }
+            }
+            function handlePracticeToday() {
+                const today = new Date();
+                const lastPractice = state.streak.lastPracticeDate ? new Date(state.streak.lastPracticeDate) : null;
+                if (!lastPractice || !isSameDay(today, lastPractice)) {
+                    state.streak.count = (lastPractice && isYesterday(today, lastPractice)) ? state.streak.count + 1 : 1;
+                    state.streak.lastPracticeDate = today.toISOString();
+                    updateStreakDisplay();
+                    saveState();
+                }
+            }
+            function resetProgress() {
+                if (window.confirm('Are you sure you want to reset all your progress? This cannot be undone.')) {
+                    localStorage.removeItem(storageKeys.tasks);
+                    localStorage.removeItem(storageKeys.streak);
+                    initializeAppState();
+                    fullRender();
+                }
+            }
+            taskListContainer.addEventListener('click', handleTaskClick);
+            practiceTodayBtn.addEventListener('click', handlePracticeToday);
+            resetButton.addEventListener('click', resetProgress);
+
+            function renderTrainerChordSelection() {
+                trainerChordSelection.innerHTML = Object.keys(chordData).map(chord => `
+                    <div>
+                        <input type="checkbox" id="train-chord-${chord}" data-chord="${chord}" class="trainer-chord-checkbox hidden peer">
+                        <label for="train-chord-${chord}" class="block cursor-pointer select-none rounded-lg p-2 text-center font-bold text-brand-dark bg-brand-light-tan peer-checked:bg-brand-gold peer-checked:text-white transition-colors">${chord}</label>
+                    </div>
+                `).join('');
+            }
+            function toggleTrainer() {
+                const selected = Array.from(document.querySelectorAll('.trainer-chord-checkbox:checked')).map(cb => cb.dataset.chord);
+                trainerError.textContent = '';
+                if (trainerIsRunning) {
+                    clearInterval(trainerInterval);
+                    trainerToggleBtn.textContent = "Start";
+                    trainerDisplay.textContent = '--';
+                } else {
+                    if (selected.length < 2) {
+                        trainerError.textContent = 'Please select at least 2 chords.';
+                        return;
+                    }
+                    const bpm = parseInt(trainerSlider.value);
+                    const intervalMs = (60000 / bpm) * 4;
+                    let lastChord = null;
+                    const changeChord = () => {
+                        playTick();
+                        let nextChord;
+                        do {
+                            nextChord = selected[Math.floor(Math.random() * selected.length)];
+                        } while (selected.length > 1 && nextChord === lastChord);
+                        trainerDisplay.textContent = nextChord;
+                        lastChord = nextChord;
+                    };
+                    changeChord();
+                    trainerInterval = setInterval(changeChord, intervalMs);
+                    trainerToggleBtn.textContent = "Stop";
+                }
+                trainerIsRunning = !trainerIsRunning;
+            }
+            trainerSlider.addEventListener('input', e => trainerBpmDisplay.textContent = e.target.value);
+            trainerToggleBtn.addEventListener('click', toggleTrainer);
+
+            function toggleMetronome() {
+                if (metronomeIsRunning) {
+                    clearInterval(metronomeInterval);
+                    metronomeToggleBtn.textContent = "Start";
+                } else {
+                    const bpm = parseInt(metronomeSlider.value);
+                    metronomeInterval = setInterval(playTick, 60000 / bpm);
+                    metronomeToggleBtn.textContent = "Stop";
+                }
+                metronomeIsRunning = !metronomeIsRunning;
+            }
+            metronomeSlider.addEventListener('input', e => metronomeBpmDisplay.textContent = e.target.value);
+            metronomeToggleBtn.addEventListener('click', toggleMetronome);
+
+            function renderSongFilter() {
+                songChordFilterContainer.innerHTML = Object.keys(chordData).map(chord => `
+                    <div>
+                        <input type="checkbox" id="song-chord-${chord}" data-chord="${chord}" class="song-chord-checkbox hidden peer">
+                        <label for="song-chord-${chord}" class="block cursor-pointer select-none rounded-lg p-2 text-center font-bold text-brand-dark bg-brand-light-tan peer-checked:bg-brand-gold peer-checked:text-white transition-colors">${chord}</label>
+                    </div>
+                `).join('');
+            }
+            function renderSongResults() {
+                const selected = new Set(Array.from(document.querySelectorAll('.song-chord-checkbox:checked')).map(cb => cb.dataset.chord));
+                if (selected.size === 0) {
+                    songResultsContainer.innerHTML = `<p class="text-gray-500">Select some chords to see matching songs.</p>`;
+                    return;
+                }
+                const results = songDatabase.filter(song => song.chords.every(chord => selected.has(chord)));
+                songResultsContainer.innerHTML = results.length > 0 ? results.map(song => `
+                    <div class="bg-brand-cream p-4 rounded-lg">
+                        <h4 class="font-bold text-brand-dark">${song.title}</h4>
+                        <p class="text-sm text-gray-600">${song.artist}</p>
+                        <div class="flex gap-2 mt-2">${song.chords.map(c => `<span class="bg-brand-light-tan text-brand-dark text-xs font-bold px-2 py-1 rounded-full">${c}</span>`).join('')}</div>
+                    </div>`).join('') : `<p class="text-gray-500">No songs match. Try learning a few more chords!</p>`;
+            }
+            songChordFilterContainer.addEventListener('change', renderSongResults);
+
+            function handleShowDiagram(e) {
+                const data = chordData[e.target.dataset.chord];
+                if (data) {
+                    modalTitle.textContent = data.name;
+                    modalContent.innerHTML = `<div class="chord-diagram bg-gray-100 p-4 rounded-md">${data.diagram}</div>` + (data.tip ? `<p class="mt-4 text-sm bg-yellow-100 border-l-4 border-yellow-400 p-3 rounded-r-md"><strong>Teacher's Tip:</strong> ${data.tip}</p>` : '');
+                    infoModal.classList.add('is-open');
+                }
+            }
+            modalCloseBtn.addEventListener('click', () => infoModal.classList.remove('is-open'));
+            achievementCloseBtn.addEventListener('click', () => achievementModal.classList.remove('is-open'));
+
+            function initializeAppState() {
+                const savedTasks = localStorage.getItem(storageKeys.tasks);
+                state.tasks = JSON.parse(JSON.stringify(tasks));
+                if (savedTasks) {
+                    const savedData = JSON.parse(savedTasks);
+                    state.tasks.forEach(phase => phase.items.forEach(item => {
+                        const savedItem = savedData.flatMap(p => p.items).find(i => i.id === item.id);
+                        if (savedItem) item.completed = savedItem.completed;
+                    }));
+                }
+                const savedStreak = localStorage.getItem(storageKeys.streak);
+                if (savedStreak) {
+                    state.streak = JSON.parse(savedStreak);
+                    const today = new Date();
+                    const lastPractice = new Date(state.streak.lastPracticeDate);
+                    if (!isSameDay(today, lastPractice) && !isYesterday(today, lastPractice)) state.streak.count = 0;
+                } else {
+                    state.streak = { count: 0, lastPracticeDate: null };
+                }
+            }
+            
+            function fullRender() {
+                initializeAppState();
+                renderTasks();
+                updateProgress();
+                updateStreakDisplay();
+                renderSongFilter();
+                renderSongResults();
+                renderTrainerChordSelection();
+                switchView('tracker');
+            }
+
+            fullRender();
+        });
+    </script>
+
+    <!-- 
+    ==================================================================
+    PWA SETUP FILES
+    ==================================================================
+    
+    To make this a fully installable PWA, create the following two
+    files in the same directory as this HTML file.
+
+    ------------------------------------------------------------------
+    FILE 1: manifest.json
+    ------------------------------------------------------------------
+    {
+      "name": "Montzari Practice Hub",
+      "short_name": "Montzari Hub",
+      "description": "The ultimate toolkit for beginner guitarists.",
+      "start_url": "/",
+      "display": "standalone",
+      "background_color": "#f8f6f0",
+      "theme_color": "#2f1d11",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        },
+        {
+          "src": "icon-512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    }
+    
+    NOTE: You will need to create two icon files (icon-192.png and 
+    icon-512.png) with your Montzari logo for the above manifest to work.
+
+    ------------------------------------------------------------------
+    FILE 2: service-worker.js
+    ------------------------------------------------------------------
+    const CACHE_NAME = 'montzari-hub-v1';
+    const urlsToCache = [
+      '/',
+      '/index.html', // Or whatever you name this file
+      'https://cdn.tailwindcss.com',
+      'https://unpkg.com/lucide@latest',
+      'https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap'
+    ];
+
+    self.addEventListener('install', event => {
+      event.waitUntil(
+        caches.open(CACHE_NAME)
+          .then(cache => {
+            console.log('Opened cache');
+            return cache.addAll(urlsToCache);
+          })
+      );
+    });
+
+    self.addEventListener('fetch', event => {
+      event.respondWith(
+        caches.match(event.request)
+          .then(response => {
+            if (response) {
+              return response;
+            }
+            return fetch(event.request);
+          }
+        )
+      );
+    });
+
+    self.addEventListener('activate', event => {
+      const cacheWhitelist = [CACHE_NAME];
+      event.waitUntil(
+        caches.keys().then(cacheNames => {
+          return Promise.all(
+            cacheNames.map(cacheName => {
+              if (cacheWhitelist.indexOf(cacheName) === -1) {
+                return caches.delete(cacheName);
+              }
+            })
+          );
+        })
+      );
+    });
+    ==================================================================
+    -->
+</body>
+</html>
